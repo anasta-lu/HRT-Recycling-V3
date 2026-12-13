@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-brand: "Bebas Neue", sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radical TG Official Brand Palette */
+  --color-rtg-plum: #4B3862;
+  --color-rtg-plum-hover: #3A2A4F;
+  --color-rtg-deep: #2A1F38;
+  --color-rtg-surface: #3A2C4E;
+  --color-rtg-canvas: #FAF6FF;
+  --color-rtg-tint: #E7DDF0;
+  --color-rtg-border: #E4DEE8;
+  --color-rtg-lavender: #B7A3DA;
+  --color-rtg-orange: #F2994A;
+  --color-rtg-sky: #5AAEE6;
+  --color-rtg-lime: #8DC63F;
+  --color-rtg-teal: #36B9AC;
+  --color-rtg-pink: #EE7DB3;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #2A1F38;
+    background-color: #FAF6FF;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-brand {
+    font-family: var(--font-brand);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+  }
+}

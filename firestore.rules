@@ -1,0 +1,920 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Hardened Global Primitives
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'ms.anastalu@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidCode(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen && val.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isValidPrefix(val) {
+      return val is string && val.size() >= 2 && val.size() <= 8 && val.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidNumber(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidOrganization(data) {
+      return data.keys().hasAll([
+          'ownerId', 'companyName', 'workspaceCode', 'facilityName', 'facilityAddress',
+          'currency', 'weightUnit', 'certifications', 'orderPrefix', 'assetPrefix',
+          'defaultRevSharePct', 'defaultLogisticsFee', 'defaultProcessingFee',
+          'scrapRatePerUnit', 'initialized', 'sampleSeeded', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'companyName', 'workspaceCode', 'facilityName', 'facilityAddress',
+          'currency', 'weightUnit', 'certifications', 'orderPrefix', 'assetPrefix',
+          'defaultRevSharePct', 'defaultLogisticsFee', 'defaultProcessingFee',
+          'scrapRatePerUnit', 'taxId', 'taxRatePct', 'initialized', 'sampleSeeded',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidString(data.companyName, 2, 120)
+        && isValidCode(data.workspaceCode, 2, 20)
+        && isValidString(data.facilityName, 2, 120)
+        && isValidString(data.facilityAddress, 0, 200)
+        && data.currency in ['USD', 'AUD', 'CAD', 'EUR', 'GBP']
+        && data.weightUnit in ['lbs', 'kg']
+        && data.certifications is list
+        && data.certifications.size() <= 8
+        && data.certifications.hasOnly(['R2v3', 'e-Stewards', 'NAID AAA', 'ISO 14001', 'ISO 27001', 'HIPAA', 'AS/NZS 5377', 'NTCRS'])
+        && isValidPrefix(data.orderPrefix)
+        && isValidPrefix(data.assetPrefix)
+        && isValidNumber(data.defaultRevSharePct, 0, 100)
+        && isValidNumber(data.defaultLogisticsFee, 0, 100000)
+        && isValidNumber(data.defaultProcessingFee, 0, 10000)
+        && isValidNumber(data.scrapRatePerUnit, 0, 100)
+        && (!('taxId' in data) || isValidString(data.taxId, 0, 40))
+        && (!('taxRatePct' in data) || isValidNumber(data.taxRatePct, 0, 30))
+        && data.initialized is bool
+        && data.sampleSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWarehouse(data) {
+      return data.keys().hasAll([
+          'ownerId', 'code', 'name', 'city', 'state', 'address',
+          'managerName', 'capacityPallets', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'code', 'name', 'city', 'state', 'address',
+          'managerName', 'capacityPallets', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidCode(data.code, 2, 16)
+        && isValidString(data.name, 2, 120)
+        && isValidString(data.city, 2, 80)
+        && isValidString(data.state, 2, 40)
+        && isValidString(data.address, 0, 200)
+        && isValidString(data.managerName, 0, 100)
+        && isValidNumber(data.capacityPallets, 0, 100000)
+        && data.status in ['Active', 'Maintenance', 'Inactive']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll([
+          'ownerId', 'companyName', 'accountCode', 'industry', 'contactName',
+          'contactEmail', 'contactPhone', 'billingCity', 'contractType',
+          'defaultRevSharePct', 'complianceStandard', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'companyName', 'accountCode', 'industry', 'contactName',
+          'contactEmail', 'contactPhone', 'billingCity', 'contractType',
+          'defaultRevSharePct', 'complianceStandard', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidString(data.companyName, 2, 120)
+        && isValidCode(data.accountCode, 2, 24)
+        && isValidString(data.industry, 2, 80)
+        && isValidString(data.contactName, 2, 100)
+        && isValidString(data.contactEmail, 5, 120)
+        && isValidString(data.contactPhone, 0, 40)
+        && isValidString(data.billingCity, 0, 100)
+        && data.contractType in ['Revenue Share', 'Fee-for-Service', 'Hybrid ITAD', 'Enterprise SLA']
+        && isValidNumber(data.defaultRevSharePct, 0, 100)
+        && data.complianceStandard in ['NIST 800-88 Purge', 'NIST 800-88 Clear', 'DoD 5220.22-M', 'Physical Shredding']
+        && data.status in ['Active', 'Onboarding', 'Inactive']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'ownerId', 'orderNumber', 'clientId', 'clientName', 'serviceType', 'stage',
+          'scheduledPickupDate', 'facilityLocation', 'expectedUnitCount', 'receivedUnitCount',
+          'totalWeightLbs', 'revenueSharePct', 'logisticsFee', 'processingFee', 'slaNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'orderNumber', 'clientId', 'clientName', 'serviceType', 'stage',
+          'scheduledPickupDate', 'facilityLocation', 'expectedUnitCount', 'receivedUnitCount',
+          'totalWeightLbs', 'revenueSharePct', 'logisticsFee', 'processingFee', 'slaNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidCode(data.orderNumber, 3, 32)
+        && isValidId(data.clientId)
+        && isValidString(data.clientName, 2, 120)
+        && data.serviceType in ['ITAD Revenue Share', 'Fee-for-Service Recycling', 'Data Center Decommission', 'Lease Return']
+        && data.stage in ['Scheduled', 'In Transit', 'Receiving', 'Auditing', 'Sanitization', 'Remarketing', 'Settled']
+        && isValidString(data.scheduledPickupDate, 0, 32)
+        && isValidString(data.facilityLocation, 2, 120)
+        && isValidNumber(data.expectedUnitCount, 0, 100000)
+        && isValidNumber(data.receivedUnitCount, 0, 100000)
+        && isValidNumber(data.totalWeightLbs, 0, 1000000)
+        && isValidNumber(data.revenueSharePct, 0, 100)
+        && isValidNumber(data.logisticsFee, 0, 500000)
+        && isValidNumber(data.processingFee, 0, 500000)
+        && isValidString(data.slaNotes, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAsset(data) {
+      return data.keys().hasAll([
+          'ownerId', 'orderId', 'orderNumber', 'clientId', 'clientName', 'assetTag',
+          'serialNumber', 'category', 'manufacturer', 'model', 'specs', 'grade',
+          'weightLbs', 'binLocation', 'disposition', 'wipeMethod', 'wipeTool',
+          'wipeStatus', 'certificateId', 'estimatedValue', 'soldPrice', 'salesChannel',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'orderId', 'orderNumber', 'clientId', 'clientName', 'assetTag',
+          'serialNumber', 'category', 'manufacturer', 'model', 'specs', 'grade',
+          'weightLbs', 'warehouseCode', 'binLocation', 'disposition', 'wipeMethod', 'wipeTool',
+          'wipeStatus', 'certificateId', 'estimatedValue', 'soldPrice', 'salesChannel',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidId(data.orderId)
+        && isValidString(data.orderNumber, 3, 32)
+        && isValidId(data.clientId)
+        && isValidString(data.clientName, 2, 120)
+        && isValidCode(data.assetTag, 3, 40)
+        && isValidString(data.serialNumber, 2, 64)
+        && data.category in ['Laptop', 'Server', 'Desktop', 'Networking', 'Storage Drive', 'Mobile', 'Monitor', 'Scrap Lot']
+        && isValidString(data.manufacturer, 1, 64)
+        && isValidString(data.model, 1, 100)
+        && isValidString(data.specs, 0, 160)
+        && data.grade in ['Grade A', 'Grade B', 'Grade C', 'Scrap / Harvest']
+        && isValidNumber(data.weightLbs, 0, 50000)
+        && (!('warehouseCode' in data) || isValidString(data.warehouseCode, 0, 16))
+        && isValidString(data.binLocation, 1, 32)
+        && data.disposition in ['Intake Queue', 'In Stock', 'Listed', 'Sold', 'Downstream Recycle', 'Quarantine']
+        && data.wipeMethod in ['NIST 800-88 Purge', 'NIST 800-88 Clear', 'DoD 5220.22-M', 'Physical Shredding', 'Not Applicable']
+        && isValidString(data.wipeTool, 0, 64)
+        && data.wipeStatus in ['Pending', 'In Progress', 'Passed', 'Failed', 'Not Required']
+        && isValidString(data.certificateId, 0, 48)
+        && isValidNumber(data.estimatedValue, 0, 500000)
+        && isValidNumber(data.soldPrice, 0, 500000)
+        && isValidString(data.salesChannel, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSalesOrder(data) {
+      return data.keys().hasAll([
+          'ownerId', 'soNumber', 'assetId', 'assetTag', 'serialNumber', 'itemSummary',
+          'orderId', 'buyerName', 'channel', 'salePrice', 'channelFee', 'netProceeds',
+          'fulfillmentStatus', 'trackingNumber', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'soNumber', 'assetId', 'assetTag', 'serialNumber', 'itemSummary',
+          'orderId', 'buyerName', 'channel', 'salePrice', 'channelFee', 'netProceeds',
+          'fulfillmentStatus', 'trackingNumber', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidCode(data.soNumber, 3, 32)
+        && isValidId(data.assetId)
+        && isValidString(data.assetTag, 3, 40)
+        && isValidString(data.serialNumber, 2, 64)
+        && isValidString(data.itemSummary, 2, 160)
+        && isValidId(data.orderId)
+        && isValidString(data.buyerName, 2, 120)
+        && data.channel in ['eBay Enterprise', 'Amazon Renewed', 'BrokerBin', 'Direct B2B', 'Web Store']
+        && isValidNumber(data.salePrice, 0, 500000)
+        && isValidNumber(data.channelFee, 0, 100000)
+        && isValidNumber(data.netProceeds, -100000, 500000)
+        && data.fulfillmentStatus in ['Allocated', 'Packed', 'Shipped', 'Delivered']
+        && isValidString(data.trackingNumber, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSettlement(data) {
+      return data.keys().hasAll([
+          'ownerId', 'settlementNumber', 'orderId', 'orderNumber', 'clientId', 'clientName',
+          'grossResaleRevenue', 'scrapRecoveryValue', 'logisticsDeduction',
+          'processingDeduction', 'erasureDeduction', 'clientSharePct', 'netClientPayout',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'settlementNumber', 'orderId', 'orderNumber', 'clientId', 'clientName',
+          'grossResaleRevenue', 'scrapRecoveryValue', 'logisticsDeduction',
+          'processingDeduction', 'erasureDeduction', 'clientSharePct', 'netClientPayout',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidCode(data.settlementNumber, 3, 32)
+        && isValidId(data.orderId)
+        && isValidString(data.orderNumber, 3, 32)
+        && isValidId(data.clientId)
+        && isValidString(data.clientName, 2, 120)
+        && isValidNumber(data.grossResaleRevenue, 0, 10000000)
+        && isValidNumber(data.scrapRecoveryValue, 0, 10000000)
+        && isValidNumber(data.logisticsDeduction, 0, 1000000)
+        && isValidNumber(data.processingDeduction, 0, 1000000)
+        && isValidNumber(data.erasureDeduction, 0, 1000000)
+        && isValidNumber(data.clientSharePct, 0, 100)
+        && isValidNumber(data.netClientPayout, -10000000, 10000000)
+        && data.status in ['Draft', 'Pending Review', 'Approved', 'Paid']
+        && isValidString(data.notes, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidArInvoice(data) {
+      return data.keys().hasAll([
+          'ownerId', 'invoiceNumber', 'clientId', 'clientName', 'orderNumber', 'invoiceType',
+          'issueDate', 'dueDate', 'subtotal', 'taxPct', 'taxAmount', 'totalAmount',
+          'amountPaid', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'invoiceNumber', 'clientId', 'clientName', 'orderNumber', 'invoiceType',
+          'issueDate', 'dueDate', 'subtotal', 'taxPct', 'taxAmount', 'totalAmount',
+          'amountPaid', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidCode(data.invoiceNumber, 3, 32)
+        && isValidId(data.clientId)
+        && isValidString(data.clientName, 2, 120)
+        && isValidString(data.orderNumber, 0, 32)
+        && data.invoiceType in ['Fee-for-Service', 'Remarketing Sale', 'Logistics & Freight', 'Compliance Audit']
+        && isValidString(data.issueDate, 4, 32)
+        && isValidString(data.dueDate, 4, 32)
+        && isValidNumber(data.subtotal, 0, 10000000)
+        && isValidNumber(data.taxPct, 0, 30)
+        && isValidNumber(data.taxAmount, 0, 3000000)
+        && isValidNumber(data.totalAmount, 0, 13000000)
+        && isValidNumber(data.amountPaid, 0, 13000000)
+        && data.status in ['Draft', 'Sent', 'Partially Paid', 'Paid', 'Overdue']
+        && isValidString(data.notes, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVendor(data) {
+      return data.keys().hasAll([
+          'ownerId', 'vendorCode', 'companyName', 'category', 'abnTaxId',
+          'contactName', 'contactEmail', 'cityState', 'paymentTerms', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'vendorCode', 'companyName', 'category', 'abnTaxId',
+          'contactName', 'contactEmail', 'cityState', 'paymentTerms', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidCode(data.vendorCode, 2, 24)
+        && isValidString(data.companyName, 2, 120)
+        && data.category in ['Downstream Recycler', 'Freight & Logistics', 'Data Erasure Licensing', 'Packaging & Consumables', 'Facility & Utilities']
+        && isValidString(data.abnTaxId, 0, 40)
+        && isValidString(data.contactName, 2, 100)
+        && isValidString(data.contactEmail, 5, 120)
+        && isValidString(data.cityState, 0, 100)
+        && data.paymentTerms in ['Due on Receipt', 'Net 14', 'Net 30', 'Net 45']
+        && data.status in ['Active', 'Inactive']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidApBill(data) {
+      return data.keys().hasAll([
+          'ownerId', 'billNumber', 'vendorId', 'vendorName', 'warehouseCode', 'category',
+          'issueDate', 'dueDate', 'subtotal', 'taxPct', 'taxAmount', 'totalAmount',
+          'amountPaid', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'billNumber', 'vendorId', 'vendorName', 'warehouseCode', 'category',
+          'issueDate', 'dueDate', 'subtotal', 'taxPct', 'taxAmount', 'totalAmount',
+          'amountPaid', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidCode(data.billNumber, 3, 32)
+        && isValidId(data.vendorId)
+        && isValidString(data.vendorName, 2, 120)
+        && isValidString(data.warehouseCode, 0, 16)
+        && data.category in ['Downstream Processing', 'Linehaul Freight', 'Erasure Licenses', 'Warehouse Ops', 'Equipment']
+        && isValidString(data.issueDate, 4, 32)
+        && isValidString(data.dueDate, 4, 32)
+        && isValidNumber(data.subtotal, 0, 10000000)
+        && isValidNumber(data.taxPct, 0, 30)
+        && isValidNumber(data.taxAmount, 0, 3000000)
+        && isValidNumber(data.totalAmount, 0, 13000000)
+        && isValidNumber(data.amountPaid, 0, 13000000)
+        && data.status in ['Draft', 'Approved', 'Paid', 'Overdue']
+        && isValidString(data.notes, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGlAccount(data) {
+      return data.keys().hasAll([
+          'ownerId', 'accountCode', 'accountName', 'accountType', 'normalBalance',
+          'taxCode', 'description', 'active', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'accountCode', 'accountName', 'accountType', 'normalBalance',
+          'taxCode', 'description', 'active', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidCode(data.accountCode, 3, 16)
+        && isValidString(data.accountName, 2, 100)
+        && data.accountType in ['Asset', 'Liability', 'Equity', 'Revenue', 'COGS', 'Expense']
+        && data.normalBalance in ['Debit', 'Credit']
+        && data.taxCode in ['GST Free', 'GST 10%', 'BAS Excluded', 'Input Taxed']
+        && isValidString(data.description, 0, 200)
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJournalEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'entryNumber', 'entryDate', 'reference', 'description',
+          'debitAccount', 'creditAccount', 'amount', 'sourceModule',
+          'dimWarehouse', 'dimDepartment', 'dimStream', 'dimClientCode',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'entryNumber', 'entryDate', 'reference', 'description',
+          'debitAccount', 'creditAccount', 'amount', 'sourceModule',
+          'dimWarehouse', 'dimDepartment', 'dimStream', 'dimClientCode',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidCode(data.entryNumber, 3, 32)
+        && isValidString(data.entryDate, 4, 32)
+        && isValidString(data.reference, 0, 40)
+        && isValidString(data.description, 2, 200)
+        && isValidString(data.debitAccount, 3, 80)
+        && isValidString(data.creditAccount, 3, 80)
+        && data.debitAccount != data.creditAccount
+        && isValidNumber(data.amount, 0.01, 100000000)
+        && data.sourceModule in ['AR', 'AP', 'Settlement', 'Manual']
+        && isValidString(data.dimWarehouse, 0, 32)
+        && isValidString(data.dimDepartment, 0, 64)
+        && isValidString(data.dimStream, 0, 64)
+        && isValidString(data.dimClientCode, 0, 32)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamMember(data) {
+      return data.keys().hasAll([
+          'ownerId', 'fullName', 'email', 'role', 'assignedWarehouse', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fullName', 'email', 'role', 'assignedWarehouse', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidString(data.fullName, 2, 100)
+        && isValidString(data.email, 5, 120)
+        && data.role in ['Admin', 'Operations Manager', 'Warehouse Tech', 'Compliance Officer', 'Sales Rep', 'Finance']
+        && isValidString(data.assignedWarehouse, 2, 40)
+        && data.status in ['Active', 'Invited', 'Disabled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules (All 12 Collections Explicitly Secured)
+    // =========================================================================
+
+    // 1. Multi-Tenant SaaS Organizations
+    match /organizations/{orgId} {
+      allow get: if isSignedIn() && isValidId(orgId) && (orgId == request.auth.uid || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(orgId)
+        && orgId == request.auth.uid
+        && isValidOrganization(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(orgId)
+        && isValidOrganization(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            orgId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'companyName', 'workspaceCode', 'facilityName', 'facilityAddress',
+              'currency', 'weightUnit', 'certifications', 'orderPrefix', 'assetPrefix',
+              'defaultRevSharePct', 'defaultLogisticsFee', 'defaultProcessingFee',
+              'scrapRatePerUnit', 'taxId', 'taxRatePct', 'initialized', 'sampleSeeded', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(orgId);
+    }
+
+    // 2. Multi-Warehouse Facilities
+    match /warehouses/{warehouseId} {
+      allow get: if isSignedIn() && isValidId(warehouseId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(warehouseId)
+        && isValidWarehouse(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(warehouseId)
+        && isValidWarehouse(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'code', 'name', 'city', 'state', 'address', 'managerName',
+              'capacityPallets', 'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(warehouseId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 3. Enterprise Clients (PII isolated to ownerId)
+    match /clients/{clientId} {
+      allow get: if isSignedIn() && isValidId(clientId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(clientId)
+        && isValidClient(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(clientId)
+        && isValidClient(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'companyName', 'accountCode', 'industry', 'contactName',
+              'contactEmail', 'contactPhone', 'billingCity', 'contractType',
+              'defaultRevSharePct', 'complianceStandard', 'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(clientId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 4. ITAD Orders & Pickup Jobs
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/clients/$(incoming().clientId))
+        && get(/databases/$(database)/documents/clients/$(incoming().clientId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().clientId == existing().clientId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && existing().stage != 'Settled'
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['receivedUnitCount', 'totalWeightLbs', 'stage', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly([
+                'serviceType', 'scheduledPickupDate', 'facilityLocation',
+                'expectedUnitCount', 'receivedUnitCount', 'totalWeightLbs',
+                'revenueSharePct', 'logisticsFee', 'processingFee', 'slaNotes', 'stage', 'updatedAt'
+              ])
+            )
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(orderId)
+        && (isAdmin() || (existing().ownerId == request.auth.uid && existing().stage != 'Settled'));
+    }
+
+    // 5. Serialized IT Assets
+    match /assets/{assetId} {
+      allow get: if isSignedIn() && isValidId(assetId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(assetId)
+        && isValidAsset(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
+        && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.ownerId == request.auth.uid
+        && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.clientId == incoming().clientId;
+
+      allow update: if isVerified()
+        && isValidId(assetId)
+        && isValidAsset(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().orderId == existing().orderId
+        && incoming().clientId == existing().clientId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['warehouseCode', 'binLocation', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly([
+                'grade', 'specs', 'weightLbs', 'estimatedValue', 'disposition', 'warehouseCode', 'binLocation', 'updatedAt'
+              ])
+              || incoming().diff(existing()).affectedKeys().hasOnly([
+                'wipeMethod', 'wipeTool', 'wipeStatus', 'certificateId', 'disposition', 'updatedAt'
+              ])
+              || incoming().diff(existing()).affectedKeys().hasOnly([
+                'disposition', 'soldPrice', 'salesChannel', 'estimatedValue', 'updatedAt'
+              ])
+            )
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(assetId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 6. Remarketing Sales Orders
+    match /salesOrders/{salesOrderId} {
+      allow get: if isSignedIn() && isValidId(salesOrderId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(salesOrderId)
+        && isValidSalesOrder(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/assets/$(incoming().assetId))
+        && get(/databases/$(database)/documents/assets/$(incoming().assetId)).data.ownerId == request.auth.uid
+        && get(/databases/$(database)/documents/assets/$(incoming().assetId)).data.orderId == incoming().orderId;
+
+      allow update: if isVerified()
+        && isValidId(salesOrderId)
+        && isValidSalesOrder(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().assetId == existing().assetId
+        && incoming().orderId == existing().orderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && existing().fulfillmentStatus != 'Delivered'
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['fulfillmentStatus', 'trackingNumber', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly([
+                'buyerName', 'channel', 'salePrice', 'channelFee', 'netProceeds',
+                'fulfillmentStatus', 'trackingNumber', 'updatedAt'
+              ])
+            )
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(salesOrderId)
+        && (isAdmin() || (existing().ownerId == request.auth.uid && existing().fulfillmentStatus != 'Delivered'));
+    }
+
+    // 7. Client Financial Settlements
+    match /settlements/{settlementId} {
+      allow get: if isSignedIn() && isValidId(settlementId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(settlementId)
+        && isValidSettlement(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
+        && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.ownerId == request.auth.uid
+        && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.clientId == incoming().clientId;
+
+      allow update: if isVerified()
+        && isValidId(settlementId)
+        && isValidSettlement(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().orderId == existing().orderId
+        && incoming().clientId == existing().clientId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && existing().status != 'Paid'
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly([
+                'grossResaleRevenue', 'scrapRecoveryValue', 'logisticsDeduction',
+                'processingDeduction', 'erasureDeduction', 'clientSharePct',
+                'netClientPayout', 'status', 'notes', 'updatedAt'
+              ])
+            )
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(settlementId)
+        && (isAdmin() || (existing().ownerId == request.auth.uid && existing().status != 'Paid'));
+    }
+
+    // 8. Accounts Receivable (AR) Invoices
+    match /arInvoices/{invoiceId} {
+      allow get: if isSignedIn() && isValidId(invoiceId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(invoiceId)
+        && isValidArInvoice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/clients/$(incoming().clientId))
+        && get(/databases/$(database)/documents/clients/$(incoming().clientId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerified()
+        && isValidId(invoiceId)
+        && isValidArInvoice(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().clientId == existing().clientId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && existing().status != 'Paid'
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['amountPaid', 'status', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['dueDate', 'notes', 'status', 'updatedAt'])
+            )
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(invoiceId)
+        && (isAdmin() || (existing().ownerId == request.auth.uid && existing().status == 'Draft'));
+    }
+
+    // 9. Accounts Payable (AP) Vendors (PII isolated to ownerId)
+    match /vendors/{vendorId} {
+      allow get: if isSignedIn() && isValidId(vendorId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(vendorId)
+        && isValidVendor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(vendorId)
+        && isValidVendor(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'companyName', 'category', 'abnTaxId', 'contactName',
+              'contactEmail', 'cityState', 'paymentTerms', 'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(vendorId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 10. Accounts Payable (AP) Bills
+    match /apBills/{billId} {
+      allow get: if isSignedIn() && isValidId(billId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(billId)
+        && isValidApBill(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/vendors/$(incoming().vendorId))
+        && get(/databases/$(database)/documents/vendors/$(incoming().vendorId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerified()
+        && isValidId(billId)
+        && isValidApBill(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().vendorId == existing().vendorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && existing().status != 'Paid'
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'amountPaid', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['dueDate', 'notes', 'status', 'updatedAt'])
+            )
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(billId)
+        && (isAdmin() || (existing().ownerId == request.auth.uid && existing().status == 'Draft'));
+    }
+
+    // 11. Flexible Chart of Accounts
+    match /glAccounts/{accountId} {
+      allow get: if isSignedIn() && isValidId(accountId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(accountId)
+        && isValidGlAccount(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(accountId)
+        && isValidGlAccount(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'accountCode', 'accountName', 'accountType', 'normalBalance',
+              'taxCode', 'description', 'active', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(accountId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 12. General Ledger Journal Entries (Immutable ledger entries once posted)
+    match /journalEntries/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(entryId)
+        && isValidJournalEntry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(entryId)
+        && isValidJournalEntry(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    // 12. Multi-User RBAC Team Members (PII isolated to ownerId)
+    match /teamMembers/{memberId} {
+      allow get: if isSignedIn() && isValidId(memberId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(memberId)
+        && isValidTeamMember(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(memberId)
+        && isValidTeamMember(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'role', 'assignedWarehouse', 'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(memberId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

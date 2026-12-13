@@ -1,0 +1,377 @@
+{
+  "entities": {
+    "Organization": {
+      "title": "Organization",
+      "description": "Multi-tenant SaaS business workspace configuration initialized per account.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "workspaceCode": { "type": "string", "minLength": 2, "maxLength": 20, "pattern": "^[A-Z0-9_\\-]+$" },
+        "facilityName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "facilityAddress": { "type": "string", "maxLength": 200 },
+        "currency": { "type": "string", "enum": ["USD", "AUD", "CAD", "EUR", "GBP"] },
+        "weightUnit": { "type": "string", "enum": ["lbs", "kg"] },
+        "certifications": { "type": "array", "description": "Active ITAD compliance certifications (max 8)." },
+        "orderPrefix": { "type": "string", "minLength": 2, "maxLength": 8, "pattern": "^[A-Z0-9]+$" },
+        "assetPrefix": { "type": "string", "minLength": 2, "maxLength": 8, "pattern": "^[A-Z0-9]+$" },
+        "defaultRevSharePct": { "type": "number" },
+        "defaultLogisticsFee": { "type": "number" },
+        "defaultProcessingFee": { "type": "number" },
+        "scrapRatePerUnit": { "type": "number" },
+        "taxId": { "type": "string", "maxLength": 40 },
+        "taxRatePct": { "type": "number" },
+        "initialized": { "type": "boolean" },
+        "sampleSeeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "companyName", "workspaceCode", "facilityName", "facilityAddress",
+        "currency", "weightUnit", "certifications", "orderPrefix", "assetPrefix",
+        "defaultRevSharePct", "defaultLogisticsFee", "defaultProcessingFee",
+        "scrapRatePerUnit", "initialized", "sampleSeeded", "createdAt", "updatedAt"
+      ]
+    },
+    "Warehouse": {
+      "title": "Warehouse",
+      "description": "Physical processing facility or regional depot in a multi-warehouse ITAD network.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 16, "pattern": "^[A-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "state": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 200 },
+        "managerName": { "type": "string", "maxLength": 100 },
+        "capacityPallets": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Maintenance", "Inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "code", "name", "city", "state", "address",
+        "managerName", "capacityPallets", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Enterprise ITAD client account with contract defaults and isolated contact PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "accountCode": { "type": "string", "minLength": 2, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "industry": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "contactName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "contactEmail": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "billingCity": { "type": "string", "maxLength": 100 },
+        "contractType": { "type": "string", "enum": ["Revenue Share", "Fee-for-Service", "Hybrid ITAD", "Enterprise SLA"] },
+        "defaultRevSharePct": { "type": "number" },
+        "complianceStandard": { "type": "string", "enum": ["NIST 800-88 Purge", "NIST 800-88 Clear", "DoD 5220.22-M", "Physical Shredding"] },
+        "status": { "type": "string", "enum": ["Active", "Onboarding", "Inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "companyName", "accountCode", "industry", "contactName",
+        "contactEmail", "contactPhone", "billingCity", "contractType",
+        "defaultRevSharePct", "complianceStandard", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "ITAD pickup job, lot contract, and processing pipeline record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "serviceType": { "type": "string", "enum": ["ITAD Revenue Share", "Fee-for-Service Recycling", "Data Center Decommission", "Lease Return"] },
+        "stage": { "type": "string", "enum": ["Scheduled", "In Transit", "Receiving", "Auditing", "Sanitization", "Remarketing", "Settled"] },
+        "scheduledPickupDate": { "type": "string", "maxLength": 32 },
+        "facilityLocation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "expectedUnitCount": { "type": "number" },
+        "receivedUnitCount": { "type": "number" },
+        "totalWeightLbs": { "type": "number" },
+        "revenueSharePct": { "type": "number" },
+        "logisticsFee": { "type": "number" },
+        "processingFee": { "type": "number" },
+        "slaNotes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "orderNumber", "clientId", "clientName", "serviceType", "stage",
+        "scheduledPickupDate", "facilityLocation", "expectedUnitCount", "receivedUnitCount",
+        "totalWeightLbs", "revenueSharePct", "logisticsFee", "processingFee", "slaNotes",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Asset": {
+      "title": "Asset",
+      "description": "Serialized IT equipment asset tracked through receiving, audit, sanitization, warehouse bins, and remarketing.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "assetTag": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "serialNumber": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "category": { "type": "string", "enum": ["Laptop", "Server", "Desktop", "Networking", "Storage Drive", "Mobile", "Monitor", "Scrap Lot"] },
+        "manufacturer": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "specs": { "type": "string", "maxLength": 160 },
+        "grade": { "type": "string", "enum": ["Grade A", "Grade B", "Grade C", "Scrap / Harvest"] },
+        "weightLbs": { "type": "number" },
+        "warehouseCode": { "type": "string", "maxLength": 16 },
+        "binLocation": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "disposition": { "type": "string", "enum": ["Intake Queue", "In Stock", "Listed", "Sold", "Downstream Recycle", "Quarantine"] },
+        "wipeMethod": { "type": "string", "enum": ["NIST 800-88 Purge", "NIST 800-88 Clear", "DoD 5220.22-M", "Physical Shredding", "Not Applicable"] },
+        "wipeTool": { "type": "string", "maxLength": 64 },
+        "wipeStatus": { "type": "string", "enum": ["Pending", "In Progress", "Passed", "Failed", "Not Required"] },
+        "certificateId": { "type": "string", "maxLength": 48 },
+        "estimatedValue": { "type": "number" },
+        "soldPrice": { "type": "number" },
+        "salesChannel": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "orderId", "orderNumber", "clientId", "clientName", "assetTag",
+        "serialNumber", "category", "manufacturer", "model", "specs", "grade",
+        "weightLbs", "binLocation", "disposition", "wipeMethod", "wipeTool",
+        "wipeStatus", "certificateId", "estimatedValue", "soldPrice", "salesChannel",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "SalesOrder": {
+      "title": "SalesOrder",
+      "description": "Multi-channel remarketing sales order linked to a serialized IT asset.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "soNumber": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "assetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetTag": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "serialNumber": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "itemSummary": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "channel": { "type": "string", "enum": ["eBay Enterprise", "Amazon Renewed", "BrokerBin", "Direct B2B", "Web Store"] },
+        "salePrice": { "type": "number" },
+        "channelFee": { "type": "number" },
+        "netProceeds": { "type": "number" },
+        "fulfillmentStatus": { "type": "string", "enum": ["Allocated", "Packed", "Shipped", "Delivered"] },
+        "trackingNumber": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "soNumber", "assetId", "assetTag", "serialNumber", "itemSummary",
+        "orderId", "buyerName", "channel", "salePrice", "channelFee", "netProceeds",
+        "fulfillmentStatus", "trackingNumber", "createdAt", "updatedAt"
+      ]
+    },
+    "Settlement": {
+      "title": "Settlement",
+      "description": "Financial settlement statement calculating gross recovery, deductions, revenue share, and net client payout.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "settlementNumber": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "grossResaleRevenue": { "type": "number" },
+        "scrapRecoveryValue": { "type": "number" },
+        "logisticsDeduction": { "type": "number" },
+        "processingDeduction": { "type": "number" },
+        "erasureDeduction": { "type": "number" },
+        "clientSharePct": { "type": "number" },
+        "netClientPayout": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Pending Review", "Approved", "Paid"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "settlementNumber", "orderId", "orderNumber", "clientId", "clientName",
+        "grossResaleRevenue", "scrapRecoveryValue", "logisticsDeduction",
+        "processingDeduction", "erasureDeduction", "clientSharePct", "netClientPayout",
+        "status", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "ArInvoice": {
+      "title": "ArInvoice",
+      "description": "Accounts Receivable customer tax invoice with GST/tax calculation and payment aging.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "orderNumber": { "type": "string", "maxLength": 32 },
+        "invoiceType": { "type": "string", "enum": ["Fee-for-Service", "Remarketing Sale", "Logistics & Freight", "Compliance Audit"] },
+        "issueDate": { "type": "string", "maxLength": 32 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "subtotal": { "type": "number" },
+        "taxPct": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Sent", "Partially Paid", "Paid", "Overdue"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "invoiceNumber", "clientId", "clientName", "orderNumber", "invoiceType",
+        "issueDate", "dueDate", "subtotal", "taxPct", "taxAmount", "totalAmount",
+        "amountPaid", "status", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "Vendor": {
+      "title": "Vendor",
+      "description": "Accounts Payable vendor (downstream recyclers, freight carriers, erasure licensing partners).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vendorCode": { "type": "string", "minLength": 2, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Downstream Recycler", "Freight & Logistics", "Data Erasure Licensing", "Packaging & Consumables", "Facility & Utilities"] },
+        "abnTaxId": { "type": "string", "maxLength": 40 },
+        "contactName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "contactEmail": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "cityState": { "type": "string", "maxLength": 100 },
+        "paymentTerms": { "type": "string", "enum": ["Due on Receipt", "Net 14", "Net 30", "Net 45"] },
+        "status": { "type": "string", "enum": ["Active", "Inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "vendorCode", "companyName", "category", "abnTaxId",
+        "contactName", "contactEmail", "cityState", "paymentTerms", "status",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ApBill": {
+      "title": "ApBill",
+      "description": "Accounts Payable vendor bill for downstream smelting, freight, or warehouse operations.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "billNumber": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "vendorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vendorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "warehouseCode": { "type": "string", "maxLength": 16 },
+        "category": { "type": "string", "enum": ["Downstream Processing", "Linehaul Freight", "Erasure Licenses", "Warehouse Ops", "Equipment"] },
+        "issueDate": { "type": "string", "maxLength": 32 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "subtotal": { "type": "number" },
+        "taxPct": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Approved", "Paid", "Overdue"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "billNumber", "vendorId", "vendorName", "warehouseCode", "category",
+        "issueDate", "dueDate", "subtotal", "taxPct", "taxAmount", "totalAmount",
+        "amountPaid", "status", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "GlAccount": {
+      "title": "GlAccount",
+      "description": "Flexible Chart of Accounts record supporting custom account codes, types, and dimensional reporting.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountCode": { "type": "string", "minLength": 3, "maxLength": 16, "pattern": "^[A-Z0-9_\\-]+$" },
+        "accountName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "accountType": { "type": "string", "enum": ["Asset", "Liability", "Equity", "Revenue", "COGS", "Expense"] },
+        "normalBalance": { "type": "string", "enum": ["Debit", "Credit"] },
+        "taxCode": { "type": "string", "enum": ["GST Free", "GST 10%", "BAS Excluded", "Input Taxed"] },
+        "description": { "type": "string", "maxLength": 200 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "accountCode", "accountName", "accountType", "normalBalance",
+        "taxCode", "description", "active", "createdAt", "updatedAt"
+      ]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Balanced double-entry General Ledger transaction with multi-dimensional tagging.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryNumber": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "entryDate": { "type": "string", "maxLength": 32 },
+        "reference": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "debitAccount": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "creditAccount": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "amount": { "type": "number" },
+        "sourceModule": { "type": "string", "enum": ["AR", "AP", "Settlement", "Manual"] },
+        "dimWarehouse": { "type": "string", "maxLength": 32 },
+        "dimDepartment": { "type": "string", "maxLength": 64 },
+        "dimStream": { "type": "string", "maxLength": 64 },
+        "dimClientCode": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "entryNumber", "entryDate", "reference", "description",
+        "debitAccount", "creditAccount", "amount", "sourceModule",
+        "dimWarehouse", "dimDepartment", "dimStream", "dimClientCode",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Multi-user RBAC team profile with operational role and warehouse assignment.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["Admin", "Operations Manager", "Warehouse Tech", "Compliance Officer", "Sales Rep", "Finance"] },
+        "assignedWarehouse": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["Active", "Invited", "Disabled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "fullName", "email", "role", "assignedWarehouse", "status",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/organizations/{orgId}": { "schema": { "$ref": "#/entities/Organization" }, "description": "Multi-tenant SaaS business configuration keyed by owner UID." },
+    "/warehouses/{warehouseId}": { "schema": { "$ref": "#/entities/Warehouse" }, "description": "Regional warehouses and processing depots." },
+    "/clients/{clientId}": { "schema": { "$ref": "#/entities/Client" }, "description": "Enterprise client accounts scoped by ownerId." },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "ITAD pickup orders and processing lots." },
+    "/assets/{assetId}": { "schema": { "$ref": "#/entities/Asset" }, "description": "Serialized IT equipment assets across warehouses." },
+    "/salesOrders/{salesOrderId}": { "schema": { "$ref": "#/entities/SalesOrder" }, "description": "Remarketing sales orders." },
+    "/settlements/{settlementId}": { "schema": { "$ref": "#/entities/Settlement" }, "description": "Client financial settlement statements." },
+    "/arInvoices/{invoiceId}": { "schema": { "$ref": "#/entities/ArInvoice" }, "description": "Accounts Receivable invoices with GST/tax and aging." },
+    "/vendors/{vendorId}": { "schema": { "$ref": "#/entities/Vendor" }, "description": "Accounts Payable downstream recycler and freight vendors." },
+    "/apBills/{billId}": { "schema": { "$ref": "#/entities/ApBill" }, "description": "Accounts Payable vendor bills and approval workflow." },
+    "/glAccounts/{accountId}": { "schema": { "$ref": "#/entities/GlAccount" }, "description": "Flexible Chart of Accounts supporting dimensional reporting." },
+    "/journalEntries/{entryId}": { "schema": { "$ref": "#/entities/JournalEntry" }, "description": "Balanced double-entry General Ledger journal entries with dimensions." },
+    "/teamMembers/{memberId}": { "schema": { "$ref": "#/entities/TeamMember" }, "description": "Multi-user RBAC team directory and warehouse assignments." }
+  }
+}
